@@ -1,36 +1,66 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# AI Investment Research Agent
 
-## Getting Started
+A full-stack, AI-powered investment research application built with Next.js, LangGraph, and Google Gemini. The agent autonomously gathers intelligence on a company, analyzes the signals, and produces a structured investment verdict ("INVEST" or "PASS") with reasoning.
 
-First, run the development server:
+## Overview
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+This application demonstrates a practical use of AI Agents (via LangGraph) to automate financial research. Instead of relying on a single prompt, the logic is divided into specialized nodes:
+1. **Research Node**: Gathers raw data using Tavily Search (or falls back to Gemini's internal knowledge).
+2. **Analysis Node**: Synthesizes the raw data into structured categories (Financial Health, Growth Trends, Risks, etc.).
+3. **Decision Node**: Acts as the "Chief Investment Officer", outputting a strictly typed JSON verdict with a confidence score and reasoning.
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+The UI tracks this progress live using Server-Sent Events (SSE).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## How to run it
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+### Prerequisites
+- Node.js 18+
+- A Google Gemini API Key (`GOOGLE_API_KEY`)
+- (Optional) A Tavily API Key for live web search (`TAVILY_API_KEY`)
 
-## Learn More
+### Setup Steps
+1. Clone the repository and install dependencies:
+   ```bash
+   npm install
+   ```
+2. Copy the `.env.example` file to `.env.local`:
+   ```bash
+   cp .env.example .env.local
+   ```
+3. Add your API keys to `.env.local`.
+4. Start the development server:
+   ```bash
+   npm run dev
+   ```
+5. Open [http://localhost:3000](http://localhost:3000) in your browser.
 
-To learn more about Next.js, take a look at the following resources:
+## How it works
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+- **Frontend (Next.js App Router)**: Built with React, Tailwind CSS, and Lucide icons. It features a clean, minimal aesthetic. The search form triggers a fetch request to the backend.
+- **Backend (Next.js API Route)**: The `/api/research` endpoint handles POST requests. It instantiates the LangGraph workflow and streams the events back to the client using Server-Sent Events (SSE).
+- **AI Agent (LangGraph & Gemini)**: The logic resides in `src/lib/agent/`. We define the state (`state.ts`), prompts (`prompts.ts`), and node implementations (`nodes.ts`). The graph (`graph.ts`) orchestrates the sequential execution.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Key decisions & trade-offs
 
-## Deploy on Vercel
+1. **LangGraph vs. Simple Chains**: We chose LangGraph to modularize the agent. While a simple LLM chain could technically do this in one prompt, a graph architecture makes the application extensible (e.g., adding a "human-in-the-loop" node or branching logic based on the research results).
+2. **Server-Sent Events (SSE) vs. WebSockets**: Next.js API Routes don't natively support WebSockets without custom server setups. SSE provides a lightweight, unidirectional stream perfect for sending live progress updates from the LangGraph execution to the UI.
+3. **Structured Output Enforcement**: We use LangChain's `.withStructuredOutput` alongside Zod in the final node to ensure the LLM returns a strict JSON object (INVEST/PASS). This prevents frontend rendering errors that typically occur with raw string parsing.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Example runs
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- **Input**: `Apple`
+  - *Research*: Pulls recent iPhone sales, Vision Pro adoption, and services revenue growth.
+  - *Analysis*: Highlights strong cash flow and brand loyalty, but notes risks in geopolitical supply chains.
+  - *Verdict*: `INVEST` (Confidence: 85) - "Strong free cash flow generation; expanding services margin."
+
+- **Input**: `Peloton`
+  - *Research*: Identifies declining subscriber base, heavy debt, and recent leadership changes.
+  - *Analysis*: Flags severe financial health issues and shrinking total addressable market.
+  - *Verdict*: `PASS` (Confidence: 90) - "Unsustainable cash burn; lack of clear competitive moat post-pandemic."
+
+## What I would improve with more time
+
+1. **Multi-Agent Debate**: Add a "Devil's Advocate" node that critiques the initial analysis before the final decision is made.
+2. **RAG Integration**: Connect the research node to actual SEC filings (10-Ks, 10-Qs) using a vector database for higher fidelity data.
+3. **Persistent History**: Store past runs in a database (like PostgreSQL with Prisma) and display them in a user dashboard.
+4. **Enhanced UI Animations**: Use Framer Motion for more complex orchestrations, though the current CSS transitions provide a solid baseline.
